@@ -1,0 +1,272 @@
+{
+ "files": 2180,
+ "bytes": 15474720,
+ "hurricane_with_limit_of_total": {
+  "residential": [
+   59,
+   989
+  ],
+  "unclassified": [
+   0,
+   81
+  ],
+  "secondary": [
+   11,
+   46
+  ],
+  "tertiary": [
+   8,
+   81
+  ],
+  "primary": [
+   33,
+   44
+  ],
+  "trunk": [
+   112,
+   118
+  ],
+  "primary_link": [
+   0,
+   2
+  ],
+  "motorway": [
+   1,
+   1
+  ],
+  "trunk_link": [
+   0,
+   29
+  ],
+  "tertiary_link": [
+   0,
+   3
+  ],
+  "secondary_link": [
+   0,
+   1
+  ]
+ },
+ "hurricane_limits": {
+  "1100 W": [
+   45
+  ],
+  "?": [
+   25
+  ],
+  "Airport Road": [
+   40
+  ],
+  "East 100 South": [
+   30
+  ],
+  "East 1050 North": [
+   25
+  ],
+  "East 1100 North": [
+   25
+  ],
+  "East 1125 North": [
+   25
+  ],
+  "East 1175 North": [
+   25
+  ],
+  "East 600 North": [
+   25
+  ],
+  "East 860 North": [
+   25
+  ],
+  "East 880 North": [
+   25
+  ],
+  "East 920 North": [
+   25
+  ],
+  "East 930 North": [
+   25
+  ],
+  "East 970 North": [
+   25
+  ],
+  "East 975 North": [
+   25
+  ],
+  "East State Street": [
+   30
+  ],
+  "Highway 9": [
+   65
+  ],
+  "North 100 West": [
+   25
+  ],
+  "North 1000 West": [
+   25
+  ],
+  "North 1175 West": [
+   25
+  ],
+  "North 120 East": [
+   25
+  ],
+  "North 1230 West": [
+   25
+  ],
+  "North 130 West": [
+   25
+  ],
+  "North 150 East": [
+   25
+  ],
+  "North 150 West": [
+   25
+  ],
+  "North 170 East": [
+   25
+  ],
+  "North 20 West": [
+   25
+  ],
+  "North 200 West": [
+   25
+  ],
+  "North 225 West": [
+   25
+  ],
+  "North 260 East": [
+   25
+  ],
+  "North 2680 West": [
+   25
+  ],
+  "North 2720 West": [
+   25
+  ],
+  "North 300 East": [
+   25
+  ],
+  "North 300 West": [
+   25
+  ],
+  "North 400 East": [
+   25
+  ],
+  "North 50 East": [
+   25
+  ],
+  "North 5300 West": [
+   30
+  ],
+  "North Main Street": [
+   25
+  ],
+  "North State Street": [
+   30,
+   40
+  ],
+  "North Sunset Ridge Drive": [
+   25
+  ],
+  "SR 59": [
+   30,
+   40,
+   55,
+   65
+  ],
+  "SR 9": [
+   55
+  ],
+  "Sand Hollow Road": [
+   55
+  ],
+  "South 300 West": [
+   25
+  ],
+  "South 700 West": [
+   35
+  ],
+  "South 800 West": [
+   25
+  ],
+  "South Main Street": [
+   25
+  ],
+  "South Mountain View Drive": [
+   25
+  ],
+  "South State Street": [
+   40
+  ],
+  "Southern Parkway": [
+   55,
+   65
+  ],
+  "Veterans Memorial Highway": [
+   75
+  ],
+  "West 1060 North": [
+   25
+  ],
+  "West 1100 North": [
+   25
+  ],
+  "West 1125 North": [
+   25
+  ],
+  "West 1175 North": [
+   25
+  ],
+  "West 250 North": [
+   25
+  ],
+  "West 310 North": [
+   25
+  ],
+  "West 390 North": [
+   25
+  ],
+  "West 410 North": [
+   25
+  ],
+  "West 500 North": [
+   35
+  ],
+  "West 600 North": [
+   25,
+   35,
+   45
+  ],
+  "West 650 North": [
+   25
+  ],
+  "West 670 North": [
+   25
+  ],
+  "West 680 North": [
+   25
+  ],
+  "West 700 North": [
+   25
+  ],
+  "West 725 South": [
+   25
+  ],
+  "West 750 North": [
+   25
+  ],
+  "West 960 North": [
+   25
+  ],
+  "West 975 North": [
+   25
+  ],
+  "West State Street": [
+   30,
+   40,
+   45,
+   55
+  ]
+ }
+}

@@ -28,7 +28,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .sw{padding:0;border-radius:50%;border:3px solid #000}.sw[aria-pressed=true]{box-shadow:0 0 0 3px #fff}
 #lim{min-width:76px;text-align:center;font-weight:700}
 #go{width:100%;min-height:60px;font-size:20px;background:#19ff5a;color:#000;border:0;margin-top:12px}
-#demo{width:100%;margin-top:10px}
+#demo{width:100%;margin-top:10px}#test{width:100%}
 #msg{color:#ffb3ad;min-height:1.4em;margin:12px 0}
 [hidden]{display:none!important}
 </style></head><body>
@@ -42,6 +42,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <div class="row"><span>Flip for the glass</span><button id="flip"></button></div>
 <div class="row"><span>Number upside down?</span><button id="turn">Turn it around</button></div>
 <div id="msg" role="status"></div>
+<button id="test">Test the map (while parked)</button>
 <button id="go">Start</button><button id="demo">Try it with a fake speed</button>
 <p id="credit">Speed limits come from a volunteer-made map and can be missing or wrong. Posted signs always win. To look them up, your general area is sent to the map service. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
 </div></div>
@@ -84,7 +85,7 @@ function draw(){
   $('hud').classList.toggle('over',v!==null&&max>0&&v>max);
   $('box').hidden=!S.map;
   $('lv').textContent=known&&v!==null?limit:'--';
-  $('ll').textContent=mapFail&&!known?'no map':'limit';
+  $('ll').textContent=known?'limit':mapFail?'no map':[...tiles.values()].includes(null)?'loading':'limit';
   $('hud').style.setProperty('--c',$('hud').classList.contains('over')?'#ff2a1f':S.color);
   $('unit').textContent=demo?'DEMO, not real speed':v===null?'finding GPS':'mph';
   layout();
@@ -110,9 +111,9 @@ function onErr(e){
 }
 // ---- Road speed limits from OpenStreetMap ----
 // The map is fetched in squares of 0.1 degree (about 6 miles), then kept for 30 days.
-// The free server asks regular apps to stay under 100 requests a day.
+// Private.coffee's free server allows any project. The daily cap is just to be polite.
 const T=.1,KEEP=30*864e5,DAILY=90,tiles=new Map();
-let retryAt=0,wait=30000;
+let retryAt=0,wait=30000,why='';
 const tileKey=(lat,lon)=>Math.floor(lat/T+1e-9)+','+Math.floor(lon/T+1e-9);
 function budget(){
   const d=new Date().toDateString();let q={d,n:0};
@@ -146,16 +147,17 @@ async function loadTile(k){
     const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),30000);
     let j;
     try{
-      const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:q}),signal:ac.signal});
-      if(!res.ok)throw Error(res.status);
+      const res=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:q}),signal:ac.signal});
+      if(!res.ok)throw Error('error '+res.status);
       j=await res.json();
     }finally{clearTimeout(timer)}
     if(j.remark)throw Error(j.remark);       // the server reports a cut-off answer here
     const ways=j.elements.map(compact).filter(w=>w.g.length>1);
-    tiles.set(k,ways);mapFail=false;wait=30000;
+    tiles.set(k,ways);mapFail=false;why='';wait=30000;
     store?.put(url,new Response(JSON.stringify({t:Date.now(),ways}))).catch(()=>{});
     if(tiles.size>8)tiles.delete(tiles.keys().next().value);
-  }catch{
+  }catch(e){
+    why=e.name==='AbortError'?'it took too long':e.message;
     tiles.delete(k);mapFail=true;retryAt=Date.now()+wait;wait=Math.min(wait*2,600000);
   }
 }
@@ -193,7 +195,23 @@ function findLimit(now,last,c,v){
   misses=0;road=top.id;
   if(top.lim===limit){pending=null;return}
   if(pending&&pending.lim===top.lim)pendingN++;else{pending={lim:top.lim};pendingN=1}
-  if(pendingN>=2){limit=top.lim;pending=null}  // two readings in a row before it changes
+  if(pendingN>=2||limit===null){limit=top.lim;pending=null}  // two readings in a row before it changes
+}
+function testMap(){
+  const say=t=>{$('msg').textContent=t};
+  if(!isSecureContext||!navigator.geolocation)return say('GPS only works from a secure web link (https).');
+  $('test').disabled=true;say('Finding you...');
+  const done=t=>{say(t);$('test').disabled=false};
+  navigator.geolocation.getCurrentPosition(async p=>{
+    const la=p.coords.latitude,lo=p.coords.longitude,k=tileKey(la,lo);
+    say('GPS works. Asking the map, up to 30 seconds...');
+    retryAt=0;await loadTile(k);
+    const ways=tiles.get(k);
+    if(!ways)return done('GPS works, but the map did not answer ('+(why||'still loading')+').');
+    const near=ways.filter(w=>w.x[0]<la+.015&&w.x[2]>la-.015&&w.x[1]<lo+.018&&w.x[3]>lo-.018);
+    const n=near.filter(w=>w.f||w.b).length;
+    done(`Map works. Within about a mile: ${near.length} road pieces, ${n} with a speed limit.`+(n<near.length?' The rest will show --.':''));
+  },e=>done(e.code===1?'Location is blocked. Allow it for this site in your phone settings.':'Could not get GPS. Try again outside.'),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
 }
 function clearRoad(){limit=road=pending=null;misses=0;mapFail=false}
 async function awake(){
@@ -229,7 +247,7 @@ $('dn').onclick=()=>{S.limit=S.limit>20?S.limit-5:0;save();menu()};
 $('map').onclick=()=>{S.map=!S.map;save();menu()};
 $('flip').onclick=()=>{S.flip=!S.flip;save();menu()};
 $('turn').onclick=()=>{S.turn=!S.turn;save();menu();$('msg').textContent=S.turn?'Turned around.':'Back to normal.'};
-$('go').onclick=start;$('demo').onclick=startDemo;$('hud').onclick=stop;
+$('go').onclick=start;$('demo').onclick=startDemo;$('test').onclick=testMap;$('hud').onclick=stop;
 addEventListener('resize',layout);
 document.addEventListener('visibilitychange',awake);
 menu();

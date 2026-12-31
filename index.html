@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Windshield speed</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Speed"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font:17px/1.4 system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#hud{--c:#19ff5a;position:fixed;inset:0;color:var(--c)}
+#hud.over{--c:#ff2a1f}
+#stage{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#num{font-weight:800;line-height:.8;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+#unit{font-weight:700;font-size:26px;line-height:1;margin-top:14px}
+#menu{position:fixed;inset:0;background:#000;overflow:auto;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+#menu>div{max-width:440px;margin:auto}
+h1{font-size:30px;line-height:1.1;margin:8px 0}p{margin:8px 0 16px;color:#c4c4c4}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;border-top:1px solid #333}
+.row>span:last-child{display:flex;gap:8px;align-items:center}
+button{font:600 17px system-ui,-apple-system,sans-serif;min-height:46px;min-width:46px;padding:0 16px;border-radius:12px;border:1px solid #555;background:#1c1c1c;color:#fff}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.sw{padding:0;border-radius:50%;border:3px solid #000}.sw[aria-pressed=true]{box-shadow:0 0 0 3px #fff}
+#lim{min-width:76px;text-align:center;font-weight:700}
+#go{width:100%;min-height:60px;font-size:20px;background:#19ff5a;color:#000;border:0;margin-top:12px}
+#demo{width:100%;margin-top:10px}
+#msg{color:#ffb3ad;min-height:1.4em;margin:12px 0}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="hud" hidden><div id="stage"><div id="num">--</div><div id="unit">mph</div></div></div>
+<div id="menu"><div>
+<h1>Windshield speed</h1>
+<p>Set this up while parked. Lay the phone flat and sideways on the dash with brightness all the way up. Tap the speed screen to come back here.</p>
+<div class="row"><span>Color</span><span id="cols"></span></div>
+<div class="row"><span>Turn red above</span><span><button id="dn" aria-label="Lower warning speed">−</button><span id="lim"></span><button id="up" aria-label="Raise warning speed">+</button></span></div>
+<div class="row"><span>Flip for the glass</span><button id="flip"></button></div>
+<div class="row"><span>Number upside down?</span><button id="turn">Turn it around</button></div>
+<div id="msg" role="status"></div>
+<button id="go">Start</button><button id="demo">Try it with a fake speed</button>
+</div></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const S={color:'#19ff5a',limit:80,flip:true,turn:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem('hud')||'{}'))}catch{}
+const COLORS=[['Green','#19ff5a'],['White','#ffffff'],['Cyan','#20e5ff'],['Yellow','#ffe600']];
+const STALE=5000, MPH=2.236936;
+let watch=null,demo=null,lastFix=0,prev=null,lock=null,speed=null;
+
+function save(){try{localStorage.setItem('hud',JSON.stringify(S))}catch{}}
+function menu(){
+  $('cols').innerHTML=COLORS.map(([n,c])=>`<button class="sw" style="background:${c}" data-c="${c}" aria-label="${n}" aria-pressed="${S.color===c}"></button>`).join('');
+  $('lim').textContent=S.limit?S.limit+' mph':'Off';
+  $('flip').textContent=S.flip?'On':'Off';
+  $('flip').setAttribute('aria-pressed',S.flip);
+  layout();draw();
+}
+// The number always runs along the phone's long side, even with rotation locked.
+function layout(){
+  const w=innerWidth,h=innerHeight,W=Math.max(w,h),H=Math.min(w,h);
+  const rot=(h>w?90:0)+(S.turn?180:0);
+  const s=$('stage').style;
+  s.width=W+'px';s.height=H+'px';
+  // A flat phone reflects top-to-bottom in a windshield, so flip vertically.
+  s.transform=`translate(-50%,-50%) rotate(${rot}deg) scaleY(${S.flip?-1:1})`;
+  $('num').style.fontSize=Math.min(W*.46,H*.98)+'px';
+}
+function draw(){
+  const v=speed===null?null:speed<2?0:Math.round(speed);
+  $('num').textContent=v===null?'--':v;
+  $('hud').classList.toggle('over',v!==null&&S.limit>0&&v>S.limit);
+  $('hud').style.setProperty('--c',$('hud').classList.contains('over')?'#ff2a1f':S.color);
+  $('unit').textContent=demo?'DEMO, not real speed':v===null?'finding GPS':'mph';
+}
+function meters(a,b){
+  const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;
+  return Math.hypot(x,y)*6371000;
+}
+function onFix(p){
+  const c=p.coords,now={lat:c.latitude,lon:c.longitude,t:p.timestamp};
+  if(c.accuracy>60){prev=null;return}      // too vague to trust; goes to dashes
+  let v=null;
+  if(Number.isFinite(c.speed)&&c.speed>=0)v=c.speed;
+  else if(prev&&now.t>prev.t&&now.t-prev.t<5000)v=meters(prev,now)/((now.t-prev.t)/1000);
+  prev=now;
+  if(v===null)return;
+  speed=v*MPH;lastFix=Date.now();draw();
+}
+function onErr(e){
+  if(e.code===1){stop();$('msg').textContent='Location is blocked. Allow it for this site in your phone settings, then tap Start again.'}
+}
+async function awake(){
+  try{if(navigator.wakeLock&&!$('hud').hidden&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch{}
+}
+function open(){
+  $('msg').textContent='';$('menu').hidden=true;$('hud').hidden=false;layout();draw();awake();
+  try{document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch{}
+}
+function start(){
+  if(!isSecureContext||!navigator.geolocation){$('msg').textContent='GPS only works when this is opened from a secure web link (https).';return}
+  speed=null;prev=null;lastFix=0;
+  watch=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+  open();
+}
+function startDemo(){
+  let t=0;speed=0;
+  demo=setInterval(()=>{t+=.25;speed=Math.max(0,45-45*Math.cos(t/4));draw()},250);
+  open();
+}
+function stop(){
+  if(watch!==null)navigator.geolocation.clearWatch(watch);
+  clearInterval(demo);watch=demo=speed=null;
+  lock?.release?.().catch(()=>{});lock=null;
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  $('hud').hidden=true;$('menu').hidden=false;
+}
+setInterval(()=>{if(watch!==null&&speed!==null&&Date.now()-lastFix>STALE){speed=null;draw()}},500);
+
+$('cols').onclick=e=>{const c=e.target.dataset.c;if(c){S.color=c;save();menu()}};
+$('up').onclick=()=>{S.limit=S.limit?Math.min(120,S.limit+5):20;save();menu()};
+$('dn').onclick=()=>{S.limit=S.limit>20?S.limit-5:0;save();menu()};
+$('flip').onclick=()=>{S.flip=!S.flip;save();menu()};
+$('turn').onclick=()=>{S.turn=!S.turn;save();menu();$('msg').textContent=S.turn?'Turned around.':'Back to normal.'};
+$('go').onclick=start;$('demo').onclick=startDemo;$('hud').onclick=stop;
+addEventListener('resize',layout);
+document.addEventListener('visibilitychange',awake);
+menu();
+}
+</script></body></html>

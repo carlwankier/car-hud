@@ -1,0 +1,23 @@
+name: Update road data
+# Runs when these tools change, or by hand from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/build_roads.py', '.github/workflows/roads.yml']
+permissions:
+  contents: write
+jobs:
+  roads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install osmium
+      - run: curl -fL --retry 3 -o /tmp/utah.osm.pbf https://download.geofabrik.de/north-america/us/utah-latest.osm.pbf
+      - run: rm -rf roads && python tools/build_roads.py /tmp/utah.osm.pbf roads
+      - run: |
+          git config user.name "Claude"
+          git config user.email "noreply@anthropic.com"
+          git add roads
+          git diff --cached --quiet || (git commit -qm "Update Utah road data" && git pull --rebase -q && git push)

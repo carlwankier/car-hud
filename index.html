@@ -44,7 +44,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <div id="msg" role="status"></div>
 <button id="test">Test the map (while parked)</button>
 <button id="go">Start</button><button id="demo">Try it with a fake speed</button>
-<p id="credit">Speed limits come from a volunteer-made map and can be missing or wrong. Posted signs always win. To look them up, your general area is sent to the map service. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+<p id="credit">Speed limits come from a volunteer-made map and can be missing or wrong. Posted signs always win. Utah roads are built in. Outside Utah, your general area is sent to a map service. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
 </div></div>
 <script>
 {
@@ -110,6 +110,7 @@ function onErr(e){
   if(e.code===1){stop();$('msg').textContent='Location is blocked. Allow it for this site in your phone settings, then tap Start again.'}
 }
 // ---- Road speed limits from OpenStreetMap ----
+// Utah's roads are files on this site (see tools/build_roads.py). Elsewhere it asks a free map server.
 // The map is fetched in squares of 0.1 degree (about 6 miles), then kept for 30 days.
 // Private.coffee's free server allows any project. The daily cap is just to be polite.
 const T=.1,KEEP=30*864e5,DAILY=90,tiles=new Map();
@@ -131,16 +132,30 @@ function compact(w){
     o:t.oneway==='-1'?-1:t.oneway==='yes'||t.junction==='roundabout'||(t.highway==='motorway'&&t.oneway!=='no')?1:0,
     g,x:[Math.min(...la),Math.min(...lo),Math.max(...la),Math.max(...lo)]};
 }
+function unpack([id,f,b,o,d]){
+  let a=d[0],c=d[1];const g=[[a/1e5,c/1e5]];
+  for(let i=2;i<d.length;i+=2)g.push([(a+=d[i])/1e5,(c+=d[i+1])/1e5]);
+  const la=g.map(p=>p[0]),lo=g.map(p=>p[1]);
+  return{id,f,b,o,g,x:[Math.min(...la),Math.min(...lo),Math.max(...la),Math.max(...lo)]};
+}
+async function ownTile(k){
+  const res=await fetch('/roads/'+k.replace(',','_')+'.json');
+  if(res.status===404)return null;
+  if(!res.ok)throw Error('site error '+res.status);
+  return(await res.json()).map(unpack);
+}
 async function loadTile(k){
   if(tiles.has(k)||Date.now()<retryAt)return;
   tiles.set(k,null);                         // null means loading
   const url='/map-square/'+k;let store=null;
   try{
     try{
-      store=await caches.open('roads1');
+      store=await caches.open('roads2');
       const hit=await store.match(url);
       if(hit){const d=await hit.json();if(Date.now()-d.t<KEEP){tiles.set(k,d.ways);return}}
     }catch{}
+    let ways=await ownTile(k);
+    if(!ways){
     if(!budget())throw Error('daily limit');
     const[a,o]=k.split(',').map(Number),box=[a*T,o*T,(a+1)*T,(o+1)*T].map(n=>n.toFixed(4)).join();
     const q=`[out:json][timeout:25];way(${box})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street)(_link)?$"];out geom;`;
@@ -152,7 +167,8 @@ async function loadTile(k){
       j=await res.json();
     }finally{clearTimeout(timer)}
     if(j.remark)throw Error(j.remark);       // the server reports a cut-off answer here
-    const ways=j.elements.map(compact).filter(w=>w.g.length>1);
+    ways=j.elements.map(compact).filter(w=>w.g.length>1);
+    }
     tiles.set(k,ways);mapFail=false;why='';wait=30000;
     store?.put(url,new Response(JSON.stringify({t:Date.now(),ways}))).catch(()=>{});
     if(tiles.size>8)tiles.delete(tiles.keys().next().value);

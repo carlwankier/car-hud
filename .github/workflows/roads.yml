@@ -14,7 +14,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install osmium
-      - run: curl -fL --retry 3 -o /tmp/utah.osm.pbf https://download.geofabrik.de/north-america/us/utah-latest.osm.pbf
+      - name: Download the Utah map
+        run: |
+          for u in \
+            https://download.geofabrik.de/north-america/us/utah-latest.osm.pbf \
+            https://download.openstreetmap.fr/extracts/north-america/us-west/utah-latest.osm.pbf \
+            https://download.openstreetmap.fr/extracts/north-america/us-west/utah.osm.pbf
+          do
+            echo "Trying $u"
+            if curl -fsSL --connect-timeout 30 --retry 3 --retry-delay 15 --retry-all-errors -o /tmp/utah.osm.pbf "$u" \
+              && [ "$(stat -c %s /tmp/utah.osm.pbf)" -gt 20000000 ]; then ls -l /tmp/utah.osm.pbf; exit 0; fi
+          done
+          exit 1
       - run: rm -rf roads && python tools/build_roads.py /tmp/utah.osm.pbf roads
       - run: |
           git config user.name "Claude"
